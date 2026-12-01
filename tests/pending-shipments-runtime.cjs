@@ -2,7 +2,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),{JS
 const dom=new JSDOM(fs.readFileSync('index.html','utf8'),{url:'https://example.test/',runScripts:'outside-only'}),w=dom.window;
 const byId=id=>w.document.getElementById(id),tick=()=>new Promise(r=>setTimeout(r,0));
 const products=[{id:'p',name:'검증 상품',option_name:'S'}];
-const row={id:'review-one',sale_id:'ship-one',product_id:'p',channel:'QA',sale_date:'2026-11-03',quantity:5,original_quantity:5,status:'open',created_at:'2026-11-03T01:00:00Z',created_by:{name:'검증'}};
+const row={id:'review-one',sale_id:'ship-one',product_id:'p',channel:'QA',sale_date:'2026-11-03',quantity:5,original_quantity:5,status:'open',is_component:true,source_product_name:'검증 <벨트커버>',created_at:'2026-11-03T01:00:00Z',created_by:{name:'검증'}};
 let data={inventory_pending_reviews:{'review-one':structuredClone(row),'review-old':{...row,id:'review-old',status:'completed',completed_by:{name:'검증'},completed_at:'2026-11-03T02:00:00Z'}},work_logs:[]};
 const calls=[],toasts=[];let handler=async()=>({data:{},error:null}),normalWork=0,legacyEdit=0,legacyDelete=0,confirmAnswer=false;
 w.$=byId;w.escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));w.user={id:'qa',name:'검증'};w.toast=m=>toasts.push(m);w._appStateCache={};w._appStateCacheAt=10;w._workLogSelProdId=null;w._workLogSelLabel='';w._workLogProdList=products;w._workLogEditId='';
@@ -15,6 +15,7 @@ const plan=[{sale_id:'ship-one',product_id:'p',product_name:'검증 <img src=x o
 const request=[{id:'ship-one',product_id:'p',channel:'QA',quantity:15,amount:0,sale_date:'2026-11-03'}];
 (async()=>{
  const api=w.CHEROPPendingShipments;await api.load();assert.equal(byId('ship-review-panel').querySelectorAll('.ship-review-open article').length,1);assert(byId('ship-review-panel').textContent.includes('처리 이력 1건'));
+ assert(byId('ship-review-panel').textContent.includes('검증 <벨트커버> 출고 연동'));
  const before=calls.length;handler=async()=>({data:{needs_confirmation:true,confirmation:'first',pending_rows:plan},error:null});
  let promise=w.commitInventorySales(request);await tick();assert(w.document.querySelector('.ship-pending-confirm').open);assert.equal(byId('ship-pending-breakdown').querySelector('img'),null);assert(byId('ship-pending-breakdown').textContent.includes('10'));
  byId('ship-pending-cancel').click();assert.equal(await promise,null);assert.equal(calls.length,before+1,'cancel must not issue a commit');

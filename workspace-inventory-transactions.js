@@ -45,7 +45,11 @@ async function commitInventorySales(rows, deletes = []) {
 }
 function inventorySalesSaved(result, message) {
   const count = result?.inventory_warnings?.length || 0;
-  toast(message + (count ? ` · 기존 재고 배정 확인 필요 ${count}종` : ''), count ? 6000 : 3000);
+  const linked = result?.linked_dolls || [];
+  const deducted = linked.reduce((sum,r)=>sum+Math.max(0,Number(r.quantity_delta)||0),0);
+  const restored = linked.reduce((sum,r)=>sum+Math.max(0,-Number(r.quantity_delta)||0),0);
+  const detail = (deducted ? ` · 연동 인형 ${deducted}개 차감` : '') + (restored ? ` · 연동 인형 ${restored}개 복원` : '');
+  toast(message + detail + (count ? ` · 기존 재고 배정 확인 필요 ${count}종` : ''), count || detail ? 6000 : 3000);
 }
 async function refreshInventorySales(result) {
   const dates = new Map((result?.affected || []).map(r=>[r.date+'|'+r.channel,r]));

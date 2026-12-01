@@ -15,4 +15,8 @@ ctx.inventorySalesSaved({inventory_warnings:[{product_id:'p'}]},'출고·재고 
 assert.equal(savedMessage,'출고·재고 저장 완료 · 기존 재고 배정 확인 필요 1종');
 ctx.inventorySalesSaved({inventory_warnings:[]},'출고·재고 저장 완료');
 assert.equal(savedMessage,'출고·재고 저장 완료');
+ctx.inventorySalesSaved({linked_dolls:[{quantity_delta:3},{quantity_delta:-1}]},'출고 수정·재고 조정 완료');
+assert.equal(savedMessage,'출고 수정·재고 조정 완료 · 연동 인형 3개 차감 · 연동 인형 1개 복원');
+ctx.inventorySalesSaved({linked_dolls:[]},'출고·재고 저장 완료');
+assert.equal(savedMessage,'출고·재고 저장 완료');
 console.log('PASS: daily aggregation, channel-safe IDs, legacy aliases, duplicate order lines, skipped mappings and invalid input');
