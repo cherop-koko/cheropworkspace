@@ -33,9 +33,9 @@ invSearchProduct=async function(searchId,dropId,hiddenId,lblId){
  const ticket=++searchTicket,query=$(searchId).value.trim(),drop=$(dropId);
  drop.classList.remove('open');window._invSearchResults=[];if(!query)return;
  try{
-  const products=await api.queryAll('products',q=>q.ilike('name',`%${query}%`));if(ticket!==searchTicket)return;
-  window._invSearchResults=products.filter(p=>p.disc_status!=='deleted').map(p=>({id:p.id,label:p.name+(p.option_name?' '+p.option_name:''),display:p.name+(p.option_name?' · '+p.option_name:'')}));
-  drop.innerHTML=window._invSearchResults.map((it,i)=>`<div class="inv-search-opt" onclick="invSelectProduct(${i},'${searchId}','${dropId}','${hiddenId}','${lblId}')">${escapeHtml(it.display)}</div>`).join('');
+  const [products,imageState]=await Promise.all([api.queryAll('products',q=>q.ilike('name',`%${query}%`)),getAppState()]);if(ticket!==searchTicket)return;
+  window._invSearchResults=products.filter(p=>p.disc_status!=='deleted').map(p=>({product:p,id:p.id,label:p.name+(p.option_name?' '+p.option_name:''),display:p.name+(p.option_name?' · '+p.option_name:'')}));
+  drop.innerHTML=window._invSearchResults.map((it,i)=>`<div class="inv-search-opt" onclick="invSelectProduct(${i},'${searchId}','${dropId}','${hiddenId}','${lblId}')">${CHEROPProductImages.cell(it.product,imageState)}</div>`).join('');
   drop.classList.toggle('open',window._invSearchResults.length>0);
  }catch(error){if(ticket===searchTicket)toast('상품 검색에 실패했습니다. 다시 검색해주세요.');}
 };

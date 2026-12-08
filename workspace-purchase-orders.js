@@ -47,18 +47,13 @@ function normalize(order,receipt={},asOf=today()){
  else if(needsCheck){status='입고 확인 필요';tone='check';}
  return {order,l,received,complete,cancelled,held,dispatchActual,dispatchPlanned,productionActual,productionPlanned,eta,etaBasis,needsCheck,status,tone,orderDate:validDate(order.orderDate)};
 }
-function imageFor(order,product){
- const state=snapshot.state,link=state.inventory_images?.[order.product_id];
- const lineup=link?.lineupId?Object.values(state.plan||{}).flatMap(y=>y.products||[]).find(p=>p.id===link.lineupId):null;
- const src=link?.variantImage||lineup?.imgs?.front||lineup?.imgUrl||link?.image||product?.image_url||product?.img_url||'';
- return /^(https?:\/\/|data:image\/(png|jpe?g|webp|gif);base64,)/i.test(src)?src:'';
-}
+function imageFor(order,product){return CHEROPProductImages.resolve(product||{id:order.product_id,name:order.item},snapshot.state);}
 function productCell(r){
  const o=r.order,p=snapshot.products.find(p=>p.id===o.product_id);
  const name=p?.name||o.item||'상품명 미입력';
  const size=r.l.source_size||o.size||p?.option_name||'';
  const src=imageFor(o,p);
- return `<button type="button" class="po-product" data-po-detail="${esc(o.id)}" aria-expanded="false"><span class="po-thumb">${src?`<img src="${esc(src)}" alt="" loading="lazy" decoding="async">`:'<span>사진<br>미연결</span>'}</span><span>${esc(name)}${size?`<small>${esc(size)}</small>`:''}</span></button>`;
+ return `<button type="button" class="po-product" data-po-detail="${esc(o.id)}" aria-expanded="false"><span class="po-thumb">${src?`<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.parentElement.textContent='이미지 없음'">`:'<span>사진<br>미연결</span>'}</span><span>${esc(name)}${size?`<small>${esc(size)}</small>`:''}</span></button>`;
 }
 function dateCell(actual,planned){if(actual)return `<span>${esc(short(actual))}</span><small>완료</small>`;if(planned)return `<span>${esc(short(planned))}</span><small>예정</small>`;return '<span class="po-muted">—</span>';}
 function etaCell(r){if(r.held)return '<span class="po-muted">보류</span>';if(r.cancelled)return '<span class="po-muted">—</span>';if(!r.eta)return '<span class="po-muted">미확정</span>';return `${r.needsCheck?'<span class="po-check">재확인</span><small>':'<strong>'}${esc(short(r.eta))}${r.needsCheck?' · '+esc(r.etaBasis)+'</small>':'</strong><small>'+esc(r.etaBasis)+'</small>'}`;}

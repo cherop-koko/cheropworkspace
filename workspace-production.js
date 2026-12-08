@@ -5,17 +5,17 @@ const api=window.CHEROPSections,esc=v=>escapeHtml(String(v??'')),num=v=>Number(v
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const dateLabel=value=>{const d=new Date(value);return value&&!Number.isNaN(d.getTime())?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(d):'미등록';};
 const tabNames={today:'오늘 작업',reservations:'예약 작업',supply:'소모품',calendar:'생산 캘린더',recommend:'상품화 추천',defect:'불량 관리'};
-const state={channel:'',query:'',ticket:0,rows:[],scheduled:[],products:new Map()};
+const state={imageState:null,productRows:new Map(),channel:'',query:'',ticket:0,rows:[],scheduled:[],products:new Map()};
 let editSnapshot=null,saving=false;
 function matching(rows){const query=state.query.trim().toLowerCase();return rows.filter(r=>(!state.channel||r.channel===state.channel)&&(!query||(state.products.get(r.product_id)||r.product_id||'').toLowerCase().includes(query)));}
 function paintReservations(){
  const shown=matching(state.rows),qty=shown.reduce((sum,r)=>sum+num(r.qty),0);
  $('prod-reservation-summary').textContent=`${shown.length.toLocaleString()}건 · ${qty.toLocaleString()}개${shown.length!==state.rows.length?' / 전체 '+state.rows.length+'건':''}`;
- $('prod-rsv-list').innerHTML=shown.length?`<div class="w7-rsv-head"><span>상품·옵션</span><span>채널</span><span>예약 수량</span><span>등록일</span></div>`+shown.map(r=>`<div class="w7-rsv-row" data-reservation-id="${esc(r.id)}"><strong>${esc(state.products.get(r.product_id)||r.product_id||'상품 정보 없음')}</strong><span class="w7-rsv-channel">${esc(r.channel||'미지정')}</span><span class="w7-rsv-qty">${num(r.qty).toLocaleString()}개</span><time>${esc(dateLabel(r.createdAt))}</time></div>`).join(''):'<p class="w7-empty">해당 조건의 채널 배분 예약이 없습니다.</p>';
+ $('prod-rsv-list').innerHTML=shown.length?`<div class="w7-rsv-head"><span>상품·옵션</span><span>채널</span><span>예약 수량</span><span>등록일</span></div>`+shown.map(r=>`<div class="w7-rsv-row" data-reservation-id="${esc(r.id)}"><strong class="w13-product">${CHEROPProductImages.thumbnail(state.productRows.get(r.product_id),state.imageState)}${esc(state.products.get(r.product_id)||r.product_id||'상품 정보 없음')}</strong><span class="w7-rsv-channel">${esc(r.channel||'미지정')}</span><span class="w7-rsv-qty">${num(r.qty).toLocaleString()}개</span><time>${esc(dateLabel(r.createdAt))}</time></div>`).join(''):'<p class="w7-empty">해당 조건의 채널 배분 예약이 없습니다.</p>';
 }
 function paintScheduled(){
  const groups=new Map();for(const r of state.scheduled){const key=r.date||'날짜 미등록';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
- $('prod-reserve-list').innerHTML=[...groups].map(([date,rows])=>`<section class="w7-reserve-day"><h3>${esc(date)} ${/^\d{4}-\d{2}-\d{2}$/.test(date)?`<small>${date<today()?'예정일 지남':date===today()?'오늘':'예정'}</small>`:''}</h3>${rows.map(r=>`<div class="w7-schedule-row" data-schedule-id="${esc(r.id)}"><div><strong>${esc(r.item||state.products.get(r.product_id)||r.product_id||'상품 정보 없음')}</strong>${r.memo?`<p>${esc(r.memo)}</p>`:''}<small>${r.done?'완료 표시 · ':r.reserved?'작업 예약 · ':'기존 작업 대기 · '}${num(r.mins)?'예상 '+num(r.mins)+'분':''}</small></div><span>${num(r.qty).toLocaleString()}개</span><button type="button" class="w2-button" data-production-edit="${esc(r.id)}">수정</button></div>`).join('')}</section>`).join('')||'<p class="w7-empty">등록된 작업 예약이 없습니다.</p>';
+ $('prod-reserve-list').innerHTML=[...groups].map(([date,rows])=>`<section class="w7-reserve-day"><h3>${esc(date)} ${/^\d{4}-\d{2}-\d{2}$/.test(date)?`<small>${date<today()?'예정일 지남':date===today()?'오늘':'예정'}</small>`:''}</h3>${rows.map(r=>`<div class="w7-schedule-row" data-schedule-id="${esc(r.id)}"><div><strong class="w13-product">${CHEROPProductImages.thumbnail(state.productRows.get(r.product_id),state.imageState)}${esc(r.item||state.products.get(r.product_id)||r.product_id||'상품 정보 없음')}</strong>${r.memo?`<p>${esc(r.memo)}</p>`:''}<small>${r.done?'완료 표시 · ':r.reserved?'작업 예약 · ':'기존 작업 대기 · '}${num(r.mins)?'예상 '+num(r.mins)+'분':''}</small></div><span>${num(r.qty).toLocaleString()}개</span><button type="button" class="w2-button" data-production-edit="${esc(r.id)}">수정</button></div>`).join('')}</section>`).join('')||'<p class="w7-empty">등록된 작업 예약이 없습니다.</p>';
 }
 async function loadReservations(){
  const ticket=++state.ticket;
@@ -25,7 +25,7 @@ async function loadReservations(){
   // Small batches avoid URL-length and API row limits as reservations grow.
   for(let i=0;i<ids.length;i+=100){const r=await db.from('products').select('id,name,option_name').in('id',ids.slice(i,i+100));if(r.error)throw r.error;products.push(...(r.data||[]));}
   if(ticket!==state.ticket)return;
-  state.rows=rows;state.scheduled=scheduled;state.products=new Map(products.map(p=>[p.id,p.option_name?p.name+' · '+p.option_name:p.name]));
+  state.imageState=s;state.productRows=new Map(products.map(p=>[p.id,p]));state.rows=rows;state.scheduled=scheduled;state.products=new Map(products.map(p=>[p.id,p.option_name?p.name+' · '+p.option_name:p.name]));
   const channels=[...new Set(rows.map(r=>r.channel).filter(Boolean))].sort();if(state.channel&&!channels.includes(state.channel))state.channel='';
   $('prod-reservation-channel').innerHTML='<option value="">전체 채널</option>'+channels.map(ch=>`<option value="${esc(ch)}" ${ch===state.channel?'selected':''}>${esc(ch)}</option>`).join('');
   $('prod-reservation-search').value=state.query;$('prod-reservation-count').textContent=String(rows.length+scheduled.length);

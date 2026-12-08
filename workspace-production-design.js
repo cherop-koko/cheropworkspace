@@ -8,7 +8,7 @@ const btn=(text,action,id='',extra='')=>`<button type="button" class="w8-button"
 const empty=text=>`<p class="w8-empty">${esc(text)}</p>`;
 const table=(headers,rows,kind='')=>`<div class="w8-scroll"><table class="w8-table ${kind}"><thead><tr>${headers.map(t=>`<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 const tickets={},next=k=>tickets[k]=(tickets[k]||0)+1;
-const state={products:[],recommend:[],query:'',status:'active',hidden:[],defects:[]};
+const state={imageState:null,products:[],recommend:[],query:'',status:'active',hidden:[],defects:[]};
 function errorView(id,error,retry){$(id).innerHTML=`<p role="alert" class="w8-empty">불러오지 못했습니다. ${esc(error.message||'다시 시도해주세요.')}</p>${btn('다시 불러오기',retry)}`;}
 async function productData(){return api.queryAll('products');}
 function productMap(rows){return new Map(rows.map(p=>[p.id,p]));}
@@ -16,7 +16,7 @@ function productMap(rows){return new Map(rows.map(p=>[p.id,p]));}
 loadWorkLogList=async function(){
  const ticket=next('work');try{
   const [s,products]=await Promise.all([getAppState(),productData()]);if(ticket!==tickets.work)return;
-  state.products=products;const map=productMap(products);_workLogProdList=products.filter(p=>!p.stock_unlimited&&!p.is_discontinued&&!(s.prod_hidden||[]).includes(p.id)).sort((a,b)=>name(a).localeCompare(name(b),'ko'));
+  state.imageState=s;state.products=products;const map=productMap(products);_workLogProdList=products.filter(p=>!p.stock_unlimited&&!p.is_discontinued&&!(s.prod_hidden||[]).includes(p.id)).sort((a,b)=>name(a).localeCompare(name(b),'ko'));
   const end=today(),start=new Date(end+'T12:00:00Z');start.setUTCDate(start.getUTCDate()-(_workLogPeriodDays-1));const cutoff=start.toISOString().slice(0,10);
   const all=(s.work_logs||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
   const logs=all.filter(r=>r.date>=cutoff&&r.date<=end),seen=new Set(),recent=[];
@@ -24,13 +24,13 @@ loadWorkLogList=async function(){
   $('work-log-recent-row').style.display=recent.length?'flex':'none';$('work-log-recent-chips').innerHTML=recent.map(id=>btn(name(map.get(id)),'work-pick',id)).join('');
   $('w8-work-range').textContent=`${cutoff} – ${end} · ${logs.length}건 · ${fmt(logs.reduce((n,r)=>n+num(r.qty),0))}개`;
   [7,14,30].forEach(days=>{const el=$('work-log-period-'+days);el.classList.toggle('on',days===_workLogPeriodDays);el.setAttribute('aria-pressed',String(days===_workLogPeriodDays));});
-  $('work-log-timeline').innerHTML=logs.length?CHEROPWorkQC.renderDays(logs,map):empty('선택한 기간에 등록된 작업 기록이 없습니다.');
+  $('work-log-timeline').innerHTML=logs.length?CHEROPWorkQC.renderDays(logs,map,s):empty('선택한 기간에 등록된 작업 기록이 없습니다.');
  }catch(error){if(ticket===tickets.work)errorView('work-log-timeline',error,'work-retry');}
 };
 workLogSetPeriod=function(days){if(![7,14,30].includes(Number(days)))return;_workLogPeriodDays=Number(days);return loadWorkLogList();};
 workLogSearch=function(query){
  const q=query.trim().toLowerCase(),rows=_workLogProdList.filter(p=>!q||name(p).toLowerCase().includes(q)).slice(0,50);
- $('work-log-dd').innerHTML=rows.length?rows.map(p=>`<button type="button" data-w8="work-select" data-id="${esc(p.id)}">${esc(name(p))}${p.category?`<small>${esc(p.category)}</small>`:''}</button>`).join(''):empty('검색 결과가 없습니다.');$('work-log-dd').style.display='block';
+ $('work-log-dd').innerHTML=rows.length?rows.map(p=>`<button type="button" data-w8="work-select" data-id="${esc(p.id)}">${CHEROPProductImages.cell(p,state.imageState)}${p.category?`<small>${esc(p.category)}</small>`:''}</button>`).join(''):empty('검색 결과가 없습니다.');$('work-log-dd').style.display='block';
 };
 function openWork(productId){
  const modal=$('w8-work-modal');modal.classList.add('on');$('work-log-dd').style.display='none';
@@ -46,13 +46,13 @@ $('w8-work-form').addEventListener('submit',async e=>{e.preventDefault();const s
 
 loadProdShipCard=async function(){
  const ticket=next('ship');try{
-  const [ships,products,inventory]=await Promise.all([api.queryAll('sales_log',q=>q.eq('sale_date',today()).gt('quantity',0)),productData(),api.queryAll('inventory')]);if(ticket!==tickets.ship)return;
+  const [ships,products,inventory,imageState]=await Promise.all([api.queryAll('sales_log',q=>q.eq('sale_date',today()).gt('quantity',0)),productData(),api.queryAll('inventory'),getAppState()]);if(ticket!==tickets.ship)return;
   const map=productMap(products),inv=new Map(inventory.map(r=>[r.product_id,r])),cats=[...new Set(ships.map(r=>map.get(r.product_id)?.category).filter(Boolean))];
   if(_prodShipCat&&!cats.includes(_prodShipCat))_prodShipCat='';
   $('prod-ship-cat-pills').innerHTML=['',...cats].map(c=>btn(c||'전체','ship-category',c,`aria-pressed="${c===_prodShipCat}"`)).join('');
   const grouped=new Map();for(const r of ships){if(_prodShipCat&&map.get(r.product_id)?.category!==_prodShipCat)continue;const key=JSON.stringify([r.product_id,r.channel]);if(!grouped.has(key))grouped.set(key,{...r,quantity:0});grouped.get(key).quantity+=num(r.quantity);}
   const rows=[...grouped.values()];$('prod-ship-date-lbl').textContent=`${today()} · ${fmt(rows.reduce((n,r)=>n+r.quantity,0))}개`;
-  $('prod-ship-list').innerHTML=rows.length?table(['상품·옵션','채널','출고 수량','완료 / 대기'],rows.map(r=>`<tr><td data-label="상품"><strong>${esc(name(map.get(r.product_id)))}</strong></td><td data-label="채널">${esc(r.channel||'미지정')}</td><td data-label="출고">${fmt(r.quantity)}개</td><td data-label="완료 / 대기">${fmt(inv.get(r.product_id)?.produced_stock)} / ${fmt(inv.get(r.product_id)?.pending_production)}</td></tr>`).join(''),'w8-ship-table'):empty('오늘 등록된 출고 내역이 없습니다.');
+  $('prod-ship-list').innerHTML=rows.length?table(['상품·옵션','채널','출고 수량','완료 / 대기'],rows.map(r=>`<tr><td data-label="상품">${CHEROPProductImages.cell(map.get(r.product_id),imageState)}</td><td data-label="채널">${esc(r.channel||'미지정')}</td><td data-label="출고">${fmt(r.quantity)}개</td><td data-label="완료 / 대기">${fmt(inv.get(r.product_id)?.produced_stock)} / ${fmt(inv.get(r.product_id)?.pending_production)}</td></tr>`).join(''),'w8-ship-table'):empty('오늘 등록된 출고 내역이 없습니다.');
  }catch(error){if(ticket===tickets.ship)errorView('prod-ship-list',error,'ship-retry');}
 };
 
@@ -60,12 +60,12 @@ function paintRecommendations(){
  let rows=state.recommend.filter(r=>(prodRecCat==='전체'||r.p.category===prodRecCat)&&(!state.query||name(r.p).toLowerCase().includes(state.query))&&(state.status==='all'||state.status===(r.p.is_discontinued?'disc':'active'))).filter(r=>_prodRecShowHidden?state.hidden.includes(r.p.id):!state.hidden.includes(r.p.id));
  rows.sort(prodRecSort==='progress'?(a,b)=>a.pct-b.pct:(a,b)=>(a.days??Infinity)-(b.days??Infinity));
  $('w8-rec-count').textContent=rows.length+'개';$('prod-rec-hidden-toggle').textContent=_prodRecShowHidden?'추천 목록으로':'숨긴 상품 '+state.hidden.length; $('prod-rec-hidden-toggle').setAttribute('aria-pressed',String(_prodRecShowHidden));
- $('w8-rec-results').innerHTML=rows.length?table(['상품·옵션','총재고','완료','대기','진행률','소진 예상','관리'],rows.map(r=>`<tr data-recommend-id="${esc(r.p.id)}"><td><strong>${esc(name(r.p))}</strong><small>${esc(r.p.category||'분류 없음')}</small></td><td data-label="총재고">${fmt(r.total)}</td><td data-label="완료">${fmt(r.produced)}</td><td data-label="대기">${fmt(r.pending)}</td><td data-label="진행률">${r.pct}%</td><td data-label="소진 예상" class="${r.days!==null&&r.days<=7?'w8-attention':''}">${r.days===null?'—':fmt(r.days)+'일'}</td><td><div class="w8-actions">${_prodRecShowHidden?btn('복원','rec-restore',r.p.id):btn('작업 담기','rec-add',r.p.id,r.p.is_discontinued?'disabled title="단종 상품"':'')+btn('숨김','rec-hide',r.p.id)}</div></td></tr>`).join(''),'w8-rec-table'):empty('선택한 조건에 해당하는 상품이 없습니다.');
+ $('w8-rec-results').innerHTML=rows.length?table(['상품·옵션','총재고','완료','대기','진행률','소진 예상','관리'],rows.map(r=>`<tr data-recommend-id="${esc(r.p.id)}"><td>${CHEROPProductImages.cell(r.p,state.imageState)}<small>${esc(r.p.category||'분류 없음')}</small></td><td data-label="총재고">${fmt(r.total)}</td><td data-label="완료">${fmt(r.produced)}</td><td data-label="대기">${fmt(r.pending)}</td><td data-label="진행률">${r.pct}%</td><td data-label="소진 예상" class="${r.days!==null&&r.days<=7?'w8-attention':''}">${r.days===null?'—':fmt(r.days)+'일'}</td><td><div class="w8-actions">${_prodRecShowHidden?btn('복원','rec-restore',r.p.id):btn('작업 담기','rec-add',r.p.id,r.p.is_discontinued?'disabled title="단종 상품"':'')+btn('숨김','rec-hide',r.p.id)}</div></td></tr>`).join(''),'w8-rec-table'):empty('선택한 조건에 해당하는 상품이 없습니다.');
 }
 loadProdRecFull=async function(){
  const ticket=next('rec');try{
   const [s,products,inventory,sales]=await Promise.all([getAppState(),productData(),api.queryAll('inventory'),api.queryAll('sales_log',q=>q.gte('sale_date',dateStr(new Date(Date.now()-28*86400000))))]);if(ticket!==tickets.rec)return;
-  const invMap=new Map(inventory.map(r=>[r.product_id,r]));state.hidden=s.prod_hidden||[];
+  const invMap=new Map(inventory.map(r=>[r.product_id,r]));state.imageState=s;state.hidden=s.prod_hidden||[];
   state.recommend=products.filter(p=>!p.stock_unlimited).map(p=>{const inv=invMap.get(p.id)||{},total=num(inv.total_stock),produced=num(inv.produced_stock);return{p,total,produced,pending:num(inv.pending_production),pct:total?Math.round(produced/total*100):0,days:daysUntilSoldOut(inv,calcVelocity(sales,p.id))};});
   const cats=[...new Set([...(s.inv_categories||[]),...products.map(p=>p.category).filter(Boolean)])];if(prodRecCat!=='전체'&&!cats.includes(prodRecCat))prodRecCat='전체';
   $('w8-rec-category').innerHTML=['전체',...cats].map(c=>`<option value="${esc(c)}" ${prodRecCat===c?'selected':''}>${esc(c==='전체'?'전체 카테고리':c)}</option>`).join('');$('w8-rec-sort').value=prodRecSort;paintRecommendations();

@@ -10,7 +10,7 @@ w.db={from:table=>{assert.equal(table,'app_state');return{select(){return this},
 w.CHEROPSections={queryAll:async()=>products};w.loadInvOverview=async()=>{};w.loadWorkLogList=async()=>{};w.openShipmentModal=async()=>{};w.setDiscStatus=()=>{};w.reconcileInventory=async()=>{};
 w.workLogPick=id=>{w._workLogSelProdId=id;w._workLogSelLabel='검증 상품 · S';};w.addWorkLog=async()=>{normalWork++};w.openWorkLogEdit=async()=>{legacyEdit++};w.saveWorkLogEdit=async()=>{legacyEdit++};w.deleteWorkLog=async()=>{legacyDelete++};w.customConfirm=async()=>confirmAnswer;
 w.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};w.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new w.Event('close'))};
-const ctx=dom.getInternalVMContext();for(const file of ['workspace-inventory-transactions.js','workspace-pending-shipments.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx,{filename:file});
+const ctx=dom.getInternalVMContext();for(const file of ['workspace-product-images.js','workspace-inventory-transactions.js','workspace-pending-shipments.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx,{filename:file});
 const plan=[{sale_id:'ship-one',product_id:'p',product_name:'검증 <img src=x onerror=alert(1)>',channel:'QA',quantity:15,completed_quantity:10,pending_quantity:5}];
 const request=[{id:'ship-one',product_id:'p',channel:'QA',quantity:15,amount:0,sale_date:'2026-11-03'}];
 (async()=>{

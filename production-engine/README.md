@@ -10,13 +10,11 @@
 5. app_state `cherop_detail_studio.assets`에 `채널:상품ID` 키로 previewURL/codeURL을 등록합니다. 카카오 상품명/옵션은 인계서 rows에서 읽습니다. 다른 채널은 `cherop_detail_studio.pages`에 channel,id,displayTitle,page,options,productionStatus,resultURL을 기록합니다. 기존 배열·다른 채팅 변경을 덮어쓰지 않습니다.
 
 ## 화면
-- AI 조직도 > 제작실, #ai-team/production
+- 업무·프로젝트 > 상세페이지, #tasks/details
 - 채널 / 상품명·K번호 / 옵션·메모 / 승인·검토·미제작 / 미리보기 / 코드 복사 / 원본 파일
 - 통합 상품은 현재 목록에서 제외, 통합 보관 포함 필터로 조회합니다.
 - HTML이 없는 상품은 미등록 표시. 끝없는 미리보기 준비 중 표시는 금지합니다.
 - 코드 복사는 비공개 화면에서 사용자 클릭으로 수행하며 원본 전체를 보존합니다. 채널의 HTML 에디터 지원 여부는 별도 검토입니다.
-- 비공개 사이트 project: appgprj_6ae4906775b081919e45c0d6c5c3994a
-- URL: https://cherop-production-preview.yehuingo.chatgpt.site
 - 기존 production_jobs/events/templates/Storage는 이력 보존용입니다. cron은 해제했습니다. DB 함수는 보존하며 사용하지 않습니다.
 
 ## 기본틀 필수 기준

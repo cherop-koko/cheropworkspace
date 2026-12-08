@@ -14,7 +14,7 @@ window.CHEROPSections={queryAll:async()=>[]};
 ctx.invSetTab=function(tab,el){ctx.invCurrentTab=tab;d.querySelectorAll('#inv-tabs .page-tab').forEach(x=>x.classList.remove('on'));if(el)el.classList.add('on');['overview','shiplog','channel','receipt','alert'].forEach(t=>d.getElementById('inv-tab-'+t).style.display=t===tab?'':'none');ctx.location.hash='#inventory/'+tab;};
 ctx.initInventory=function(){ctx.invCurrentTab='overview';['overview','shiplog','channel','receipt','alert'].forEach(t=>d.getElementById('inv-tab-'+t).style.display=t==='overview'?'':'none');};
 ctx.renderPage=async function(page,sub){if(page==='inventory'){ctx.initInventory();if(['overview','shiplog','channel','receipt','alert'].includes(sub))ctx.invSetTab(sub);}};
-vm.createContext(ctx);vm.runInContext(code,ctx);
+vm.createContext(ctx);vm.runInContext(fs.readFileSync('workspace-product-images.js','utf8'),ctx);ctx.CHEROPProductImages=window.CHEROPProductImages;vm.runInContext(code,ctx);
 const api=window.CHEROPPurchaseOrders;
 (async()=>{
  assert.equal(api.plusSeven('2026-11-30'),'2026-12-07');

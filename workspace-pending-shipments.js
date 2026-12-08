@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const esc=v=>escapeHtml(String(v??'')),fmt=v=>Number(v||0).toLocaleString();
-const state={reviews:[],products:new Map(),busy:false,allHistory:false};let ticket=0,workTicket=0;
+const state={imageState:null,reviews:[],products:new Map(),busy:false,allHistory:false};let ticket=0,workTicket=0;
 const actor=()=>typeof user==='object'&&user?{id:user.id,name:user.name}:{};
 const label=r=>{const p=state.products.get(r.product_id);return p?p.name+(p.option_name?' · '+p.option_name:''):r.product_id;};
 const invalidate=()=>{_appStateCache=null;_appStateCacheAt=0;};
@@ -10,7 +10,7 @@ const tab=$('inv-tab-overview'),layout=document.createElement('div'),main=docume
 layout.className='ship-review-layout';main.className='ship-review-main';aside.id='ship-review-panel';aside.className='ship-review-panel';aside.setAttribute('aria-label','상품화 확인 필요');
 while(tab.firstChild)main.appendChild(tab.firstChild);layout.append(main,aside);tab.append(layout);
 const button=(text,action,id='')=>`<button type="button" class="w11-button" data-ship-review="${action}" data-id="${esc(id)}" ${state.busy?'disabled':''}>${text}</button>`;
-function card(r,history=false){return `<article data-review-id="${esc(r.id)}"><strong>${esc(label(r))}</strong>${r.is_component?`<small>${esc(r.source_product_name||'벨트커버')} 출고 연동</small>`:''}<p>${esc(r.sale_date||'날짜 미등록')} · ${esc(r.channel)}<br>대기에서 차감 <b>${fmt(history?r.original_quantity:r.quantity)}개</b>${history&&r.original_quantity!==r.quantity?` · 현재 ${fmt(r.quantity)}개`:''}</p><small>등록 ${esc(r.created_by?.name||'미기록')}</small>${history?`<p>${r.status==='completed'?'처리완료':'출고 취소'}${r.completed_by?.name?' · '+esc(r.completed_by.name):''}${r.completed_at?' · '+esc(new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(r.completed_at))):''}</p>`:button('처리완료','complete',r.id)}</article>`;}
+function card(r,history=false){return `<article data-review-id="${esc(r.id)}">${CHEROPProductImages.cell(state.products.get(r.product_id)||{name:label(r)},state.imageState)}${r.is_component?`<small>${esc(r.source_product_name||'벨트커버')} 출고 연동</small>`:''}<p>${esc(r.sale_date||'날짜 미등록')} · ${esc(r.channel)}<br>대기에서 차감 <b>${fmt(history?r.original_quantity:r.quantity)}개</b>${history&&r.original_quantity!==r.quantity?` · 현재 ${fmt(r.quantity)}개`:''}</p><small>등록 ${esc(r.created_by?.name||'미기록')}</small>${history?`<p>${r.status==='completed'?'처리완료':'출고 취소'}${r.completed_by?.name?' · '+esc(r.completed_by.name):''}${r.completed_at?' · '+esc(new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(r.completed_at))):''}</p>`:button('처리완료','complete',r.id)}</article>`;}
 function paint(){
  const open=state.reviews.filter(r=>r.status==='open'&&Number(r.quantity)>0),history=state.reviews.filter(r=>r.status!=='open');
  layout.classList.toggle('has-reviews',open.length>0||history.length>0);
@@ -21,7 +21,7 @@ async function readState(){
  const [{data,error},products]=await Promise.all([db.from('app_state').select('data').eq('id','cherop_main').single(),CHEROPSections.queryAll('products')]);
  if(error)throw Error(error.message);return{data:data?.data||{},products};
 }
-async function load(){const current=++ticket;try{const {data,products}=await readState();if(current!==ticket)return;state.reviews=Object.values(data.inventory_pending_reviews||{}).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));state.products=new Map(products.map(p=>[p.id,p]));paint();return true;}catch(error){if(current===ticket)aside.innerHTML=`<h2>상품화 확인 필요</h2><p role="alert">${esc(error.message||'불러오지 못했습니다.')}</p>${button('다시 불러오기','refresh')}`;return false;}}
+async function load(){const current=++ticket;try{const {data,products}=await readState();if(current!==ticket)return;state.reviews=Object.values(data.inventory_pending_reviews||{}).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));state.imageState=data;state.products=new Map(products.map(p=>[p.id,p]));paint();return true;}catch(error){if(current===ticket)aside.innerHTML=`<h2>상품화 확인 필요</h2><p role="alert">${esc(error.message||'불러오지 못했습니다.')}</p>${button('다시 불러오기','refresh')}`;return false;}}
 const originalOverview=loadInvOverview;
 loadInvOverview=async function(...args){await Promise.all([originalOverview(...args),load()]);};
 async function complete(id,quantity){
