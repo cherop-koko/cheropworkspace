@@ -1,52 +1,12 @@
-# 2026-12-08 변경 및 검증
+# Workspace update — 2026-12-08
 
-## 입고 일정
+- Receipt schedule saves now check errors, verify the saved values, prevent duplicate clicks, and protect concurrent edits.
+- Scheduled receipts support changing the product and quantity. Completed receipts allow metadata edits; changing already-applied stock requires inventory reconciliation.
+- The manual detail-page library is now under 업무·프로젝트 → 상세페이지. Existing preview links, original files and archived entries are retained.
+- The AI organization menu was removed. Meta and Instagram boards remain available.
+- Inventory, receipts, shipments, purchase orders, production and QC views share the same exact-SKU image resolver. Ambiguous matches are left unassigned.
+- Tests cover receipt write failures and retries, stale edits, detail-tab filters and navigation races, safe image URLs, and adjacent task/stock/production views.
+- The full npm test run still fails at the preexisting management-runtime attendance-edit fixture. The same failure was reproduced on the preceding release.
+- Published HTML/JS/CSS files match the reviewed source. Verification does not include employee sign-in or mobile-device acceptance testing.
 
-- 운영 DB의 stock_receipts에는 화면이 전송하던 item_type, supply_id, order_date, factory_date 열이 없었습니다. 당일 POST/PATCH 400 로그와 스키마를 대조했습니다.
-- 기존 64개 입고 행과 재고 원장의 지문을 DB 안에 백업한 후 nullable 열 네 개만 추가했습니다. 기존 입고 64건과 재고 원장 불변을 대조했습니다.
-- 현재 앱 역할로 신규 입고 저장 → 다른 상품·수량·예정일 수정 → 재조회가 성공했습니다. 전체 트랜잭션은 롤백했고 테스트 행 부재도 확인했습니다.
-- 프런트엔드는 오류 응답 검사, 저장 후 재조회, 이중 클릭 차단, UUID, 변경 전 값 비교를 추가했습니다. DB 저장 후 캘린더 연동 실패는 부분 성공으로 구분하며, 재시도 시 같은 입고 ID를 사용합니다.
-- 예정 입고는 상품·수량 수정이 가능합니다. 이미 재고에 반영된 완료 건은 날짜·담당·메모만 수정하며 상품·수량은 별도 재고 정정이 필요합니다. 완료된 이력의 상품명만 바꿔 재고 원장을 불일치시키지 않습니다.
-- 입고 일정 등록과 실제 입고완료의 재고 증가는 별도 동작입니다. 기존 완료 처리 알고리즘 전체를 변경한 작업은 아닙니다.
-- 실패한 과거 입력값은 요청 본문이나 복구 증거 없이 임의 복원하지 않았습니다. 기존 삭제 내역도 자동 복원하지 않았습니다.
-
-## 상세페이지 탭
-
-- AI 조직도 화면과 메뉴를 제거하고 기존 제작실 보관함을 업무·프로젝트 → 상세페이지 (#tasks/details)로 이동했습니다.
-- 기존 두 저장 레코드와 승인본·검토본·통합 보관 이력, 미리보기와 원본 링크를 그대로 읽습니다. 데이터 이동/삭제 및 자동제작 시작은 하지 않습니다.
-- Meta 및 Instagram 운영보드는 유지합니다. 예전 제작실 주소는 새 탭으로 연결됩니다. 늦은 응답이 다른 탭을 덮지 않도록 보호했습니다.
-
-## 상품 이미지
-
-- 이전에 저장한 공식 이미지 8개와 전체 266개 연결은 DB에 남아 있음을 확인했습니다.
-- 현재 제품은 306행입니다. 공통 이미지 검색기로 278행이 연결되고, 미연결 28행 중 삭제 표시가 아닌 행은 17개입니다. 과거 303개 제품 집계 이후 추가된 꽃바구니 몽모와 웰시코기 몽모 S/L 세 행을 포함합니다.
-- 재고·채널·입고·출고·발주·예약작업·작업기록·추천·검수·선출고 확인에 같은 SKU별 연결을 사용합니다. 정확한 옵션 사진을 우선하며, 동명 상품이 여러 개인 경우 추측하지 않습니다.
-- 아래 상품은 공식몰에서 일치하는 원본 URL을 확보하지 못해 미연결 상태로 남겼습니다. 새 이미지 생성이나 다른 상품 사진 대체는 하지 않았습니다.
-
-| 상품 | 옵션 | 기록 ID |
-|---|---|---|
-| 숏 모리 벨트커버 | — | prod-1776161785068 |
-| 숏 코코 안전벨트커버 | S | prod_숏_코코_안전벨트커버S |
-| 아이보리 목도리 키링 | — | prod_아이보리_목도리_키링 |
-| 카메라 | — | prod_카메라 |
-| 몽돌이 다크 | L | prod_몽돌이_다크L |
-| 소원 몽모 | M | prod-1776162185294 |
-| 지비츠 | 모찌 지비츠 | prod_지비츠모찌_지비츠 |
-| 숏 모리 벨트커버 | — | prod_숏_모리_벨트커버 |
-| 숏 모카 안전벨트커버 | S | prod_숏_모카_안전벨트커버S |
-| 몽모 클리어파일 | — | prod_몽모_클리어파일 |
-| 웰시코기 몽모 | S | prod-1796693649928 |
-| 몽모 왕 지비츠 | [Set] 앙꼬몽 ×2 | prod-1776162011244 |
-| 크리스마스 머리띠 | — | prod_크리스마스_머리띠 |
-| 레드 목도리 | 키링용 | prod_레드_목도리키링용 |
-| 버팔로 몽모 (플라잉) | XS | prod_버팔로_몽모_플라잉XS |
-| 꽃바구니 몽모 | — | prod-1796693636263 |
-| 웰시코기 몽모 | L | prod-1796693659980 |
-
-## 검증 범위와 복구
-
-- 입고 저장/실패/동시 편집/중복 클릭/재조회/부분 성공 재시도, 상세페이지 필터/보관 이력/기존 주소/탭 전환 경쟁, 상품 이미지 안전한 URL과 중복 이름 처리 테스트를 추가했습니다. 기존 업무·재고·작업·검수·예약·발주 영향 테스트도 실행했습니다.
-- DB 검증과 브라우저 모사 테스트는 실제 직원 로그인 세션에서 실물을 입고한 것과 다릅니다. 실운영 재고를 시험용으로 변경하지 않았습니다.
-- 최초 연결된 작업환경에서 앞선 미배포 커밋/패치는 찾지 못했습니다. 최신 원격 커밋을 기준으로 확인된 변경 범위를 재구현했으며 다른 원격 수정은 덮어쓰지 않았습니다.
-- 되돌릴 때는 이 변경의 프런트엔드 커밋만 역적용합니다. 새 DB 열은 추가 데이터 보존을 위해 유지합니다. 백업에서 전체 재고나 입고를 덮어쓰지 않습니다.
-- 기존 DB 권한 점검에서 RLS 미적용 및 비로그인 접근 문제가 여전히 확인됐습니다. 이번 수정은 접근 권한을 완화하거나 운영 보안을 해결한 작업이 아닙니다.
+Code release: 0f753c682d287d42cf2e737c4a4de6d1a88601e3.
